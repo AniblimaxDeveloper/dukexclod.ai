@@ -1,42 +1,29 @@
 import 'package:flutter/material.dart';
 
-const Color kBackground = Color(0xFF0A0A0A); // Hitam pekat
-const Color kSurface = Color(0xFF1A1A1A);    // Panel gelap
-const Color kPrimaryRed = Color(0xFFD32F2F); // Merah menyala
-const Color kAccentRed = Color(0xFF8A1220);  // Merah marun
-const Color kTextPrimary = Color(0xFFE0E0E0);
-const Color kTextSecondary = Color(0xFF9E9E9E);
+const Color kBg = Color(0xFF000000);
+const Color kPanel = Color(0xFF070606);
+const Color kLine = Color(0xFF1E1212);
+const Color kLine2 = Color(0xFF3A1616);
+const Color kBlood = Color(0xFFB81414);
+const Color kGlow = Color(0xFFFF2A2A);
+const Color kBone = Color(0xFFE9DCDC);
+const Color kAsh = Color(0xFF8A7F7F);
+const Color kMute = Color(0xFF5A5050);
 
-ThemeData darkRedTheme() {
+ThemeData getDarkTheme() {
   return ThemeData.dark().copyWith(
-    scaffoldBackgroundColor: kBackground,
-    primaryColor: kPrimaryRed,
-    colorScheme: ColorScheme.dark(
-      primary: kPrimaryRed,
-      secondary: kAccentRed,
-      surface: kSurface,
-      background: kBackground,
+    scaffoldBackgroundColor: kBg,
+    primaryColor: kBlood,
+    colorScheme: const ColorScheme.dark(
+      primary: kBlood,
+      secondary: kGlow,
+      surface: kPanel,
+      background: kBg,
     ),
-    appBarTheme: AppBarTheme(
-      backgroundColor: kSurface,
-      foregroundColor: kTextPrimary,
-      elevation: 0,
-    ),
-    elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: kPrimaryRed,
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: kSurface,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide.none,
-      ),
-      hintStyle: TextStyle(color: kTextSecondary),
+    dividerColor: kLine,
+    textTheme: const TextTheme(
+      bodyMedium: TextStyle(fontFamily: 'Courier', color: kBone),
+      bodyLarge: TextStyle(fontFamily: 'Courier', color: kBone),
     ),
   );
 }
