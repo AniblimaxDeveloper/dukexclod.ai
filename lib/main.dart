@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'theme.dart';
 import 'models.dart';
 import 'ai_service.dart';
@@ -16,6 +17,7 @@ class DukexclodApp extends StatefulWidget {
 
 class _DukexclodAppState extends State<DukexclodApp> {
   SettingsState settings = SettingsState();
+  bool _showSplash = true;
 
   @override
   Widget build(BuildContext context) {
@@ -23,9 +25,12 @@ class _DukexclodAppState extends State<DukexclodApp> {
       title: 'Dukexclod',
       theme: getDarkTheme(),
       debugShowCheckedModeBanner: false,
-      home: SplashScreen(onEnter: () {
-        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => MainLayout(settings: settings, onSettingsChanged: (s) => setState(() => settings = s))));
-      }),
+      home: _showSplash
+          ? SplashScreen(onEnter: () => setState(() => _showSplash = false))
+          : MainLayout(
+              settings: settings,
+              onSettingsChanged: (s) => setState(() => settings = s),
+            ),
     );
   }
 }
@@ -39,11 +44,19 @@ class MainLayout extends StatefulWidget {
 }
 
 class _MainLayoutState extends State<MainLayout> {
-  List<ChatSession> chats = [ChatSession(title: 'Obrolan baru', messages: [])];
+  List<ChatSession> chats = [
+    ChatSession(title: 'Rencana rilis Dukexclod', messages: [
+      ChatMessage(role: 'u', text: 'Buatkan rencana rilis Dukexclod untuk dua minggu ke depan.'),
+      ChatMessage(role: 'a', text: 'Tentu. Saya pecah jadi tiga bagian: persiapan, uji coba tertutup, lalu rilis publik. Minggu pertama fokus pada stabilitas dan splash screen. Minggu kedua untuk uji coba bersama beberapa pengguna.'),
+    ]),
+    ChatSession(title: 'Cerita rumah tua di Bogor', messages: []),
+    ChatSession(title: 'Debug fungsi login', messages: []),
+    ChatSession(title: 'Ide ikon untuk aplikasi', messages: []),
+  ];
   int currentChatIndex = 0;
   bool isSidebarOpen = false;
-  String currentView = 'chat'; // 'chat' atau 'agents'
-  
+  String currentView = 'chat';
+
   void _newChat() {
     setState(() {
       chats.insert(0, ChatSession(title: 'Obrolan baru', messages: []));
@@ -56,17 +69,13 @@ class _MainLayoutState extends State<MainLayout> {
   @override
   Widget build(BuildContext context) {
     bool isMobile = MediaQuery.of(context).size.width < 860;
-    
+
     return Scaffold(
       body: Stack(
         children: [
-          // Background Efek (Fog & Bolt)
           _buildBackground(),
-          
-          // Layar Utama
           Row(
             children: [
-              // Sidebar (Desktop)
               if (!isMobile)
                 SizedBox(
                   width: 262,
@@ -78,26 +87,22 @@ class _MainLayoutState extends State<MainLayout> {
                     onOpenSettings: () => _showSettings(context),
                     currentView: currentView,
                     onViewChange: (v) => setState(() => currentView = v),
-                    settings: widget.settings,
                   ),
                 ),
-              
-              // Area Konten Utama
               Expanded(
-                child: currentView == 'chat' 
-                  ? ChatView(
-                      chat: chats[currentChatIndex],
-                      settings: widget.settings,
-                      onUpdate: () => setState(() {}),
-                      isMobile: isMobile,
-                      onMenuTap: () => setState(() => isSidebarOpen = true),
-                    )
-                  : AgentsView(isMobile: isMobile, onMenuTap: () => setState(() => isSidebarOpen = true)),
+                child: currentView == 'chat'
+                    ? ChatView(
+                        chat: chats[currentChatIndex],
+                        settings: widget.settings,
+                        onUpdate: () => setState(() {}),
+                        isMobile: isMobile,
+                        onMenuTap: () => setState(() => isSidebarOpen = true),
+                        onOpenSettings: () => _showSettings(context),
+                      )
+                    : AgentsView(isMobile: isMobile, onMenuTap: () => setState(() => isSidebarOpen = true)),
               ),
             ],
           ),
-
-          // Sidebar Mobile (Drawer)
           if (isMobile && isSidebarOpen) ...[
             GestureDetector(
               onTap: () => setState(() => isSidebarOpen = false),
@@ -115,7 +120,6 @@ class _MainLayoutState extends State<MainLayout> {
                   onOpenSettings: () { setState(() => isSidebarOpen = false); _showSettings(context); },
                   currentView: currentView,
                   onViewChange: (v) { setState(() => currentView = v); setState(() => isSidebarOpen = false); },
-                  settings: widget.settings,
                 ),
               ),
             ),
@@ -146,10 +150,7 @@ class _MainLayoutState extends State<MainLayout> {
           gradient: RadialGradient(
             center: const Alignment(0.75, -0.5),
             radius: 1.2,
-            colors: [
-              kBlood.withOpacity(widget.settings.fog ? fogOpacity : 0),
-              Colors.black,
-            ],
+            colors: [kBlood.withOpacity(widget.settings.fog ? fogOpacity : 0), Colors.black],
           ),
         ),
       ),
@@ -166,17 +167,13 @@ class Sidebar extends StatelessWidget {
   final VoidCallback onOpenSettings;
   final String currentView;
   final Function(String) onViewChange;
-  final SettingsState settings;
 
-  const Sidebar({super.key, required this.chats, required this.currentIndex, required this.onSelectChat, required this.onNewChat, required this.onOpenSettings, required this.currentView, required this.onViewChange, required this.settings});
+  const Sidebar({super.key, required this.chats, required this.currentIndex, required this.onSelectChat, required this.onNewChat, required this.onOpenSettings, required this.currentView, required this.onViewChange});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        color: kPanel,
-        border: Border(right: BorderSide(color: kLine)),
-      ),
+      decoration: const BoxDecoration(color: kPanel, border: Border(right: BorderSide(color: kLine))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -186,7 +183,7 @@ class Sidebar extends StatelessWidget {
               children: [
                 const Icon(Icons.change_history, color: kGlow, size: 24),
                 const SizedBox(width: 10),
-                const Text('Dukexclod', style: TextStyle(fontFamily: 'Cinzel', fontWeight: FontWeight.bold, fontSize: 18, letterSpacing: 2)),
+                Text('Dukexclod', style: GoogleFonts.cinzel(fontWeight: FontWeight.bold, fontSize: 18, letterSpacing: 2, color: kBone)),
               ],
             ),
           ),
@@ -201,7 +198,7 @@ class Sidebar extends StatelessWidget {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 onPressed: onNewChat,
-                child: const Text('Obrolan baru', style: TextStyle(color: kBone)),
+                child: Text('Obrolan baru', style: GoogleFonts.courierPrime(color: kBone)),
               ),
             ),
           ),
@@ -210,12 +207,12 @@ class Sidebar extends StatelessWidget {
           _navItem('Agen', 'agents', Icons.smart_toy_outlined),
           ListTile(
             leading: const Icon(Icons.settings_outlined, color: kAsh, size: 20),
-            title: const Text('Pengaturan', style: TextStyle(color: kAsh, fontSize: 14)),
+            title: Text('Pengaturan', style: GoogleFonts.courierPrime(color: kAsh, fontSize: 14)),
             onTap: onOpenSettings,
           ),
-          const Padding(
-            padding: EdgeInsets.only(left: 18, top: 16, bottom: 8),
-            child: Text('Riwayat', style: TextStyle(color: kMute, fontSize: 12)),
+          Padding(
+            padding: const EdgeInsets.only(left: 18, top: 16, bottom: 8),
+            child: Text('Riwayat', style: GoogleFonts.courierPrime(color: kMute, fontSize: 12)),
           ),
           Expanded(
             child: ListView.builder(
@@ -223,7 +220,7 @@ class Sidebar extends StatelessWidget {
               itemBuilder: (context, i) {
                 bool active = i == currentIndex && currentView == 'chat';
                 return ListTile(
-                  title: Text(chats[i].title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: active ? kBone : kAsh, fontSize: 14)),
+                  title: Text(chats[i].title, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.courierPrime(color: active ? kBone : kAsh, fontSize: 14)),
                   tileColor: active ? const Color(0xFF150707) : Colors.transparent,
                   shape: const Border(left: BorderSide(color: kBlood, width: 2)),
                   onTap: () => onSelectChat(i),
@@ -232,21 +229,21 @@ class Sidebar extends StatelessWidget {
             ),
           ),
           const Divider(color: kLine),
-          const Padding(
-            padding: EdgeInsets.all(16.0),
+          Padding(
+            padding: const EdgeInsets.all(16.0),
             child: Row(
               children: [
-                CircleAvatar(backgroundColor: Color(0xFF140707), child: Text('A', style: TextStyle(color: kBone))),
-                SizedBox(width: 12),
+                CircleAvatar(backgroundColor: const Color(0xFF140707), child: Text('A', style: GoogleFonts.cinzel(color: kBone))),
+                const SizedBox(width: 12),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Anda', style: TextStyle(color: kBone, fontSize: 14)),
+                    Text('Anda', style: GoogleFonts.courierPrime(color: kBone, fontSize: 14)),
                     Row(
                       children: [
-                        Icon(Icons.circle, color: kGlow, size: 8),
-                        SizedBox(width: 6),
-                        Text('Terhubung', style: TextStyle(color: kAsh, fontSize: 12)),
+                        const Icon(Icons.circle, color: kGlow, size: 8),
+                        const SizedBox(width: 6),
+                        Text('Terhubung', style: GoogleFonts.courierPrime(color: kAsh, fontSize: 12)),
                       ],
                     )
                   ],
@@ -263,7 +260,7 @@ class Sidebar extends StatelessWidget {
     bool active = currentView == view;
     return ListTile(
       leading: Icon(icon, color: active ? kGlow : kAsh, size: 20),
-      title: Text(title, style: TextStyle(color: active ? kBone : kAsh, fontSize: 14)),
+      title: Text(title, style: GoogleFonts.courierPrime(color: active ? kBone : kAsh, fontSize: 14)),
       onTap: () => onViewChange(view),
       tileColor: active ? const Color(0xFF150707) : Colors.transparent,
     );
@@ -277,8 +274,9 @@ class ChatView extends StatefulWidget {
   final VoidCallback onUpdate;
   final bool isMobile;
   final VoidCallback onMenuTap;
+  final VoidCallback onOpenSettings;
 
-  const ChatView({super.key, required this.chat, required this.settings, required this.onUpdate, required this.isMobile, required this.onMenuTap});
+  const ChatView({super.key, required this.chat, required this.settings, required this.onUpdate, required this.isMobile, required this.onMenuTap, required this.onOpenSettings});
   @override
   State<ChatView> createState() => _ChatViewState();
 }
@@ -298,15 +296,14 @@ class _ChatViewState extends State<ChatView> {
   Future<void> _send(String text) async {
     if (text.trim().isEmpty || _busy) return;
     final chat = widget.chat;
-    
-    if (chat.messages.isEmpty) chat.title = text.length > 30 ? '${text.substring(0, 30)}...' : text;
+    if (chat.messages.isEmpty) chat.title = text.length > 38 ? '${text.substring(0, 38)}...' : text;
 
     setState(() {
-      chat.messages.add(ChatMessage(role: 'user', text: text));
+      chat.messages.add(ChatMessage(role: 'u', text: text));
       chat.messages.add(ChatMessage(
-        role: 'ai', text: '', isLive: true, hasTool: true, 
-        toolLabel: _mode == 'mendalam' ? 'Menelusuri lebih dalam' : 'Memproses permintaan', 
-        isDone: false
+        role: 'a', text: '', isLive: true, hasTool: true,
+        toolLabel: _mode == 'mendalam' ? 'Menelusuri lebih dalam' : 'Memproses permintaan',
+        isDone: false,
       ));
       _busy = true;
       _controller.clear();
@@ -314,15 +311,14 @@ class _ChatViewState extends State<ChatView> {
     _scrollToBottom();
     widget.onUpdate();
 
-    await Future.delayed(Duration(milliseconds: _mode == 'mendalam' ? 1600 : 900));
+    final fullText = await AIService.sendMessage(text, _mode);
+
     setState(() {
       chat.messages.last.isDone = true;
-      chat.messages.last.toolLabel = _mode == 'mendalam' ? 'Selesai menelusuri' : 'Permintaan diproses, selesai';
+      chat.messages.last.toolLabel = _mode == 'mendalam' ? 'Menelusuri tiga sumber, selesai' : 'Permintaan diproses, selesai';
     });
     widget.onUpdate();
 
-    final fullText = await AIService.sendMessage(text, _mode);
-    
     if (widget.settings.stream) {
       String current = "";
       for (int i = 0; i < fullText.length; i += 2) {
@@ -330,10 +326,10 @@ class _ChatViewState extends State<ChatView> {
         setState(() => chat.messages.last.text = current);
         widget.onUpdate();
         _scrollToBottom();
-        await Future.delayed(const Duration(milliseconds: 15));
+        await Future.delayed(const Duration(milliseconds: 18));
       }
     }
-    
+
     setState(() {
       chat.messages.last.text = fullText;
       chat.messages.last.isLive = false;
@@ -347,47 +343,50 @@ class _ChatViewState extends State<ChatView> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        // Header
         Container(
           height: 58,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 18),
           decoration: const BoxDecoration(color: Colors.black, border: Border(bottom: BorderSide(color: kLine))),
           child: Row(
             children: [
               if (widget.isMobile) IconButton(icon: const Icon(Icons.menu, color: kAsh), onPressed: widget.onMenuTap),
-              Expanded(child: Text(widget.chat.title, style: const TextStyle(fontFamily: 'Cinzel', fontWeight: FontWeight.bold, fontSize: 16), overflow: TextOverflow.ellipsis)),
-              if (!widget.isMobile) 
+              Expanded(child: Text(widget.chat.title, style: GoogleFonts.cinzel(fontWeight: FontWeight.bold, fontSize: 16, color: kBone), overflow: TextOverflow.ellipsis)),
+              if (!widget.isMobile)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(border: Border.all(color: kLine2), borderRadius: BorderRadius.circular(20)),
                   child: Row(
-                    children: const [
-                      Icon(Icons.circle, color: kGlow, size: 8),
-                      SizedBox(width: 8),
-                      Text('Dukexclod Abiss 1', style: TextStyle(color: kAsh, fontSize: 12)),
+                    children: [
+                      const Icon(Icons.circle, color: kGlow, size: 8),
+                      const SizedBox(width: 8),
+                      Text('Dukexclod Abiss 1', style: GoogleFonts.courierPrime(color: kAsh, fontSize: 12)),
                     ],
                   ),
+                ),
+              if (!widget.isMobile) ...[
+                const SizedBox(width: 12),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(side: const BorderSide(color: kLine2), minimumSize: const Size(60, 36)),
+                  onPressed: widget.onOpenSettings,
+                  child: Text('Atur', style: GoogleFonts.courierPrime(color: kAsh, fontSize: 13)),
                 )
+              ]
             ],
           ),
         ),
-        
-        // Thread
         Expanded(
-          child: widget.chat.messages.isEmpty 
-            ? _buildHero()
-            : ListView.builder(
-                controller: _scroll,
-                padding: const EdgeInsets.all(20),
-                itemCount: widget.chat.messages.length,
-                itemBuilder: (context, i) => _buildMessage(widget.chat.messages[i]),
-              ),
+          child: widget.chat.messages.isEmpty
+              ? _buildHero()
+              : ListView.builder(
+                  controller: _scroll,
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+                  itemCount: widget.chat.messages.length,
+                  itemBuilder: (context, i) => _buildMessage(widget.chat.messages[i]),
+                ),
         ),
-        
-        // Composer
         Container(
-          padding: const EdgeInsets.all(16),
-          decoration: const BoxDecoration(color: Colors.black),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+          color: Colors.black,
           child: Column(
             children: [
               Container(
@@ -396,29 +395,34 @@ class _ChatViewState extends State<ChatView> {
                   border: Border.all(color: kLine2),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 child: Column(
                   children: [
                     TextField(
                       controller: _controller,
                       maxLines: null,
-                      style: const TextStyle(color: kBone),
-                      decoration: const InputDecoration(
+                      style: GoogleFonts.courierPrime(color: kBone),
+                      decoration: InputDecoration(
                         hintText: 'Tulis pesanmu di sini...',
-                        hintStyle: TextStyle(color: kMute),
+                        hintStyle: GoogleFonts.courierPrime(color: kMute),
                         border: InputBorder.none,
+                        isDense: true,
                       ),
                       onSubmitted: (v) => _send(v),
                     ),
                     Row(
                       children: [
                         _modeBtn('Cepat', 'cepat'),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         _modeBtn('Mendalam', 'mendalam'),
                         const Spacer(),
-                        IconButton(
-                          icon: const Icon(Icons.send, color: kBlood),
-                          onPressed: () => _send(_controller.text),
+                        GestureDetector(
+                          onTap: () => _send(_controller.text),
+                          child: Container(
+                            width: 36, height: 36,
+                            decoration: BoxDecoration(color: kBlood, borderRadius: BorderRadius.circular(10)),
+                            child: const Icon(Icons.arrow_upward, color: Colors.white, size: 20),
+                          ),
                         )
                       ],
                     )
@@ -426,7 +430,7 @@ class _ChatViewState extends State<ChatView> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text('Dukexclod bisa keliru, periksa hal penting.', style: TextStyle(color: kMute, fontSize: 11)),
+              Text('Enter untuk kirim, Shift + Enter untuk baris baru. Dukexclod bisa keliru, jadi periksa hal penting.', style: GoogleFonts.courierPrime(color: kMute, fontSize: 12), textAlign: TextAlign.center),
             ],
           ),
         )
@@ -439,81 +443,85 @@ class _ChatViewState extends State<ChatView> {
     return GestureDetector(
       onTap: () => setState(() => _mode = value),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
         decoration: BoxDecoration(
           color: active ? const Color(0xFF1A0606) : Colors.transparent,
           border: Border.all(color: active ? kBlood : kLine2),
           borderRadius: BorderRadius.circular(20),
         ),
-        child: Text(label, style: TextStyle(color: active ? kBone : kAsh, fontSize: 12)),
+        child: Text(label, style: GoogleFonts.courierPrime(color: active ? kBone : kAsh, fontSize: 12)),
       ),
     );
   }
 
   Widget _buildHero() {
+    final suggestions = [
+      ['Ringkas dokumen panjang', 'Tempel teksnya, saya beri poin paling penting.'],
+      ['Tulis cerita horor pendek', 'Mulai dari satu kalimat pembuka sampai akhir.'],
+      ['Tinjau kode kamu', 'Cari bug dan celah keamanan, lengkap dengan alasannya.'],
+      ['Susun rencana proyek', 'Pecah tujuan besar menjadi langkah harian.'],
+    ];
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
       child: Column(
         children: [
-          const SizedBox(height: 40),
-          const Icon(Icons.change_history, color: kGlow, size: 80),
-          const SizedBox(height: 24),
-          const Text('Apa yang kamu cari di dalam kegelapan?', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Cinzel', fontSize: 24, fontWeight: FontWeight.bold)),
+          const Icon(Icons.change_history, color: kGlow, size: 88),
+          const SizedBox(height: 20),
+          Text('Apa yang kamu cari di dalam kegelapan?', textAlign: TextAlign.center, style: GoogleFonts.cinzel(fontSize: 26, fontWeight: FontWeight.bold, letterSpacing: 1.2, color: kBone)),
           const SizedBox(height: 12),
-          const Text('Tanyakan apa saja. Saya membaca, menulis, dan menelusuri, lalu memperlihatkan setiap langkahnya.', textAlign: TextAlign.center, style: TextStyle(color: kAsh)),
+          Text('Tanyakan apa saja. Saya membaca, menulis, dan menelusuri, lalu memperlihatkan setiap langkahnya.', textAlign: TextAlign.center, style: GoogleFonts.courierPrime(color: kAsh)),
           const SizedBox(height: 30),
-          Wrap(
-            spacing: 10, runSpacing: 10,
-            children: [
-              _suggBtn('Ringkas dokumen', 'Tempel teksnya.'),
-              _suggBtn('Tulis cerita horor', 'Mulai dari satu kalimat.'),
-              _suggBtn('Tinjau kode kamu', 'Cari bug dan celah.'),
-              _suggBtn('Susun rencana', 'Pecah tujuan besar.'),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              bool isWide = constraints.maxWidth > 520;
+              return Wrap(
+                spacing: 10, runSpacing: 10,
+                children: suggestions.map((s) {
+                  return GestureDetector(
+                    onTap: () => _send(s[0]),
+                    child: Container(
+                      width: isWide ? (constraints.maxWidth - 10) / 2 : constraints.maxWidth,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: kPanel, border: Border.all(color: kLine2), borderRadius: BorderRadius.circular(12)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(s[0], style: GoogleFonts.courierPrime(fontWeight: FontWeight.bold, fontSize: 14, color: kBone)),
+                          const SizedBox(height: 4),
+                          Text(s[1], style: GoogleFonts.courierPrime(color: kAsh, fontSize: 13)),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              );
+            },
           )
         ],
       ),
     );
   }
 
-  Widget _suggBtn(String title, String sub) {
-    return GestureDetector(
-      onTap: () => _send(title),
-      child: Container(
-        width: 160,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: kPanel, border: Border.all(color: kLine2), borderRadius: BorderRadius.circular(12)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: kBone)),
-            const SizedBox(height: 4),
-            Text(sub, style: const TextStyle(color: kAsh, fontSize: 12)),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildMessage(ChatMessage msg) {
-    if (msg.role == 'user') {
+    if (msg.role == 'u') {
       return Align(
         alignment: Alignment.centerRight,
         child: Container(
-          margin: const EdgeInsets.only(bottom: 20, left: 40),
+          margin: const EdgeInsets.only(bottom: 22, left: 40),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: const Color(0xFF140707),
             border: Border.all(color: kLine2),
             borderRadius: const BorderRadius.only(topLeft: Radius.circular(14), topRight: Radius.circular(14), bottomLeft: Radius.circular(14), bottomRight: Radius.circular(4)),
           ),
-          child: Text(msg.text, style: const TextStyle(color: kBone)),
+          child: Text(msg.text, style: GoogleFonts.courierPrime(color: kBone)),
         ),
       );
     }
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 20, right: 40),
+      padding: const EdgeInsets.only(bottom: 22, right: 40),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -538,12 +546,12 @@ class _ChatViewState extends State<ChatView> {
                       children: [
                         Icon(Icons.circle, color: msg.isDone ? kAsh : kGlow, size: 8),
                         const SizedBox(width: 10),
-                        Text(msg.toolLabel, style: const TextStyle(color: kAsh, fontSize: 13)),
+                        Text(msg.toolLabel, style: GoogleFonts.courierPrime(color: kAsh, fontSize: 13)),
                       ],
                     ),
                   ),
                 if (msg.text.isNotEmpty)
-                  Text(msg.text, style: const TextStyle(color: kBone, height: 1.5)),
+                  Text(msg.text, style: GoogleFonts.courierPrime(color: kBone, height: 1.5)),
                 if (msg.isLive && msg.text.isEmpty)
                   const Padding(
                     padding: EdgeInsets.only(top: 8.0),
@@ -569,24 +577,25 @@ class AgentsView extends StatelessWidget {
     final agents = [
       {'n': 'Penulis Bayangan', 'd': 'Menyusun draf cerita dan naskah', 'on': true},
       {'n': 'Penelusur', 'd': 'Mencari dan merangkum sumber', 'on': true},
-      {'n': 'Penjaga Kode', 'd': 'Meninjau perubahan kode', 'on': false},
+      {'n': 'Penjaga Kode', 'd': 'Meninjau perubahan kode dan celah keamanan', 'on': false},
+      {'n': 'Pengingat', 'd': 'Mengingatkan tugas harian pada waktu tertentu', 'on': true},
     ];
 
     return Column(
       children: [
         Container(
-          height: 58, padding: const EdgeInsets.symmetric(horizontal: 16),
+          height: 58, padding: const EdgeInsets.symmetric(horizontal: 18),
           decoration: const BoxDecoration(color: Colors.black, border: Border(bottom: BorderSide(color: kLine))),
           child: Row(
             children: [
               if (isMobile) IconButton(icon: const Icon(Icons.menu, color: kAsh), onPressed: onMenuTap),
-              const Text('Agen', style: TextStyle(fontFamily: 'Cinzel', fontWeight: FontWeight.bold, fontSize: 16)),
+              Text('Agen', style: GoogleFonts.cinzel(fontWeight: FontWeight.bold, fontSize: 16, color: kBone)),
             ],
           ),
         ),
         Expanded(
           child: ListView.builder(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
             itemCount: agents.length,
             itemBuilder: (context, i) {
               final a = agents[i];
@@ -596,14 +605,14 @@ class AgentsView extends StatelessWidget {
                 decoration: BoxDecoration(color: kPanel, border: Border.all(color: kLine), borderRadius: BorderRadius.circular(12)),
                 child: Row(
                   children: [
-                    Icon(Icons.smart_toy, color: a['on'] == true ? kGlow : kMute, size: 26),
+                    Icon(Icons.change_history, color: a['on'] == true ? kGlow : kMute, size: 26),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(a['n'] as String, style: const TextStyle(fontFamily: 'Cinzel', fontSize: 15, fontWeight: FontWeight.bold)),
-                          Text(a['d'] as String, style: const TextStyle(color: kAsh, fontSize: 13)),
+                          Text(a['n'] as String, style: GoogleFonts.cinzel(fontSize: 15, fontWeight: FontWeight.bold, color: kBone)),
+                          Text(a['d'] as String, style: GoogleFonts.courierPrime(color: kAsh, fontSize: 13)),
                         ],
                       ),
                     ),
@@ -640,43 +649,51 @@ class _SettingsDialogState extends State<SettingsDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Pengaturan', style: TextStyle(fontFamily: 'Cinzel', fontSize: 19, fontWeight: FontWeight.bold)),
+            Text('Pengaturan', style: GoogleFonts.cinzel(fontSize: 19, fontWeight: FontWeight.bold, color: kBone)),
             const SizedBox(height: 16),
-            
-            // Mood
-            const Text('Tingkat Kegelapan', style: TextStyle(color: kBone)),
-            const SizedBox(height: 8),
             Row(
-              children: ['redup', 'pekat', 'abiss'].map((m) {
-                bool active = widget.settings.mood == m;
-                return Expanded(
-                  child: GestureDetector(
-                    onTap: () { widget.settings.mood = m; widget.onChanged(widget.settings); setState(() {}); },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: BoxDecoration(
-                        color: active ? kBlood : Colors.transparent,
-                        border: Border.all(color: kLine2),
-                      ),
-                      child: Center(child: Text(m.toUpperCase(), style: TextStyle(color: active ? Colors.white : kAsh, fontSize: 12))),
-                    ),
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Tingkat kegelapan', style: GoogleFonts.courierPrime(color: kBone)),
+                    Text('Seberapa pekat latar', style: GoogleFonts.courierPrime(color: kMute, fontSize: 12)),
+                  ],
+                ),
+                Container(
+                  decoration: BoxDecoration(border: Border.all(color: kLine2), borderRadius: BorderRadius.circular(8)),
+                  child: Row(
+                    children: ['redup', 'pekat', 'abiss'].map((m) {
+                      bool active = widget.settings.mood == m;
+                      return GestureDetector(
+                        onTap: () { widget.settings.mood = m; widget.onChanged(widget.settings); setState(() {}); },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: active ? kBlood : Colors.transparent,
+                            borderRadius: BorderRadius.circular(7)
+                          ),
+                          child: Text(m.toUpperCase(), style: GoogleFonts.courierPrime(color: active ? Colors.white : kAsh, fontSize: 13)),
+                        ),
+                      );
+                    }).toList(),
                   ),
-                );
-              }).toList(),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-
-            _toggle('Kabut Bergerak', widget.settings.fog, (v) { widget.settings.fog = v; widget.onChanged(widget.settings); setState(() {}); }),
-            _toggle('Respons Bertahap', widget.settings.stream, (v) { widget.settings.stream = v; widget.onChanged(widget.settings); setState(() {}); }),
-            _toggle('Tampilkan Proses', widget.settings.tools, (v) { widget.settings.tools = v; widget.onChanged(widget.settings); setState(() {}); }),
-
-            const SizedBox(height: 16),
+            const Divider(color: kLine, height: 30),
+            _toggle('Kabut bergerak', 'Kabut dan kilat samar di latar', widget.settings.fog, (v) { widget.settings.fog = v; widget.onChanged(widget.settings); setState(() {}); }),
+            _toggle('Respons bertahap', 'Teks muncul sedikit demi sedikit', widget.settings.stream, (v) { widget.settings.stream = v; widget.onChanged(widget.settings); setState(() {}); }),
+            _toggle('Tampilkan proses', 'Kartu langkah yang dikerjakan AI', widget.settings.tools, (v) { widget.settings.tools = v; widget.onChanged(widget.settings); setState(() {}); }),
+            const SizedBox(height: 20),
             SizedBox(
               width: double.infinity,
+              height: 40,
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(side: const BorderSide(color: kLine2)),
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Selesai', style: TextStyle(color: kBone)),
+                child: Text('Selesai', style: GoogleFonts.courierPrime(color: kBone)),
               ),
             )
           ],
@@ -685,13 +702,19 @@ class _SettingsDialogState extends State<SettingsDialog> {
     );
   }
 
-  Widget _toggle(String label, bool value, Function(bool) onChanged) {
+  Widget _toggle(String title, String sub, bool value, Function(bool) onChanged) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: kBone, fontSize: 14)),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: GoogleFonts.courierPrime(color: kBone, fontSize: 14)),
+              Text(sub, style: GoogleFonts.courierPrime(color: kMute, fontSize: 12)),
+            ],
+          ),
           Switch(value: value, activeColor: kBlood, onChanged: onChanged),
         ],
       ),
