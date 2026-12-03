@@ -21,9 +21,5 @@ ThemeData getDarkTheme() {
       background: kBg,
     ),
     dividerColor: kLine,
-    textTheme: const TextTheme(
-      bodyMedium: TextStyle(fontFamily: 'Courier', color: kBone),
-      bodyLarge: TextStyle(fontFamily: 'Courier', color: kBone),
-    ),
   );
 }

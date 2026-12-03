@@ -1,7 +1,7 @@
 class ChatMessage {
-  final String role; // 'user' atau 'ai'
+  final String role; // 'u' atau 'a'
   String text;
-  bool isLive; // Untuk efek mengetik
+  bool isLive;
   bool hasTool;
   String toolLabel;
   bool isDone;
