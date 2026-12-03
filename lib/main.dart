@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'theme.dart';
 import 'ai_service.dart';
+import 'splash_screen.dart';
 
 void main() => runApp(const DukexclodApp());
 
@@ -11,7 +12,7 @@ class DukexclodApp extends StatelessWidget {
     return MaterialApp(
       title: 'Dukexclod',
       theme: darkRedTheme(),
-      home: const ChatScreen(),
+      home: const SplashScreen(), // Mulai dari Splash Screen
       debugShowCheckedModeBanner: false,
     );
   }

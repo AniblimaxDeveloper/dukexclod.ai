@@ -27,24 +27,32 @@ jobs:
       - name: Get Dependencies
         run: flutter pub get
         
+      - name: Generate Launcher Icons
+        run: dart run flutter_launcher_icons
+        
       - name: Build Release APK
         run: flutter build apk --release --split-per-abi
         
-      - name: Install Android Build Tools
+      - name: Sign APK (Manual)
         run: |
-          yes | sdkmanager --install "build-tools;34.0.0" > /dev/null
+          echo "${{ secrets.SIGNING_KEY }}" | base64 --decode > android_keystore.jks
           
-      - name: Sign APK
-        uses: r0adkll/sign-android-release@v1
-        id: sign_app
-        with:
-          releaseDirectory: build/app/outputs/flutter-apk
-          signingKeyBase64: ${{ secrets.SIGNING_KEY }}
-          alias: ${{ secrets.KEY_ALIAS }}
-          keyStorePassword: ${{ secrets.KEY_STORE_PASSWORD }}
-          keyPassword: ${{ secrets.KEY_PASSWORD }}
-        env:
-          BUILD_TOOLS_VERSION: "34.0.0"
+          # Cari lokasi zipalign dan apksigner di SDK
+          ZIPALIGN=$(find $ANDROID_HOME/build-tools -name zipalign | sort -r | head -n 1)
+          APKSIGNER=$(find $ANDROID_HOME/build-tools -name apksigner | sort -r | head -n 1)
+          
+          # Proses semua file APK hasil split-per-abi
+          for apk in build/app/outputs/flutter-apk/*.apk; do
+            if [[ $apk == *"unsigned"* ]]; then continue; fi
+            echo "Signing $apk"
+            $ZIPALIGN -f 4 "$apk" "${apk}_aligned.apk"
+            $APKSIGNER sign --ks android_keystore.jks \
+              --ks-pass pass:${{ secrets.KEY_STORE_PASSWORD }} \
+              --key-pass pass:${{ secrets.KEY_PASSWORD }} \
+              --ks-key-alias ${{ secrets.KEY_ALIAS }} \
+              --out "${apk}" "${apk}_aligned.apk"
+            rm "${apk}_aligned.apk"
+          done
           
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
