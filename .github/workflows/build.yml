@@ -30,6 +30,10 @@ jobs:
       - name: Build Release APK
         run: flutter build apk --release --split-per-abi
         
+      - name: Install Android Build Tools
+        run: |
+          yes | sdkmanager --install "build-tools;34.0.0" > /dev/null
+          
       - name: Sign APK
         uses: r0adkll/sign-android-release@v1
         id: sign_app
@@ -39,7 +43,8 @@ jobs:
           alias: ${{ secrets.KEY_ALIAS }}
           keyStorePassword: ${{ secrets.KEY_STORE_PASSWORD }}
           keyPassword: ${{ secrets.KEY_PASSWORD }}
-          buildToolsVersion: "34.0.0"
+        env:
+          BUILD_TOOLS_VERSION: "34.0.0"
           
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
