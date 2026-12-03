@@ -1,5 +1,5 @@
 name: dukexclod_app
-description: Aplikasi AI Dukexclod dengan model Dexcloud 6.5 Ultra Max
+description: Aplikasi AI Dukexclod - Dexcloud 6.5 Ultra Max
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -12,6 +12,14 @@ dependencies:
   cupertino_icons: ^1.0.8
   http: ^1.2.0
   google_fonts: ^6.2.1
+  shared_preferences: ^2.2.2
+  flutter_markdown: ^0.7.1
+  flutter_tts: ^4.0.2
+  speech_to_text: ^6.6.2
+  share_plus: ^9.0.0
+  path_provider: ^2.1.3
+  permission_handler: ^11.3.1
+  vibration: ^1.8.4
 
 dev_dependencies:
   flutter_test:
