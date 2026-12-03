@@ -4,15 +4,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_highlight/flutter_highlight.dart';
+import 'package:flutter_highlight/themes/monokai-sublime.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:share_plus/share_plus.dart';
 import 'package:vibration/vibration.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'theme.dart';
 import 'models.dart';
 import 'ai_service.dart';
 import 'services.dart';
 import 'splash_screen.dart';
+import 'lock_screen.dart';
+import 'l10n.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,6 +35,7 @@ class _DukexclodAppState extends State<DukexclodApp> {
   List<ChatSession> chats = [];
   bool _isLoading = true;
   bool _showSplash = true;
+  bool _isUnlocked = false;
 
   @override
   void initState() {
@@ -49,9 +55,15 @@ class _DukexclodAppState extends State<DukexclodApp> {
         settings.model = s['model'] ?? 'Dexcloud 6.5 Ultra Max';
         settings.temperature = s['temperature'] ?? 0.7;
         settings.systemPrompt = s['systemPrompt'] ?? 'Kamu adalah Dukexclod.';
+        settings.language = s['language'] ?? 'id';
+        settings.autoPlayTTS = s['autoPlayTTS'] ?? false;
+        settings.typingSpeed = s['typingSpeed'] ?? 15.0;
+        settings.pinCode = s['pinCode'] ?? '';
+        _isUnlocked = settings.pinCode.isEmpty;
       });
     } else {
       chats = [ChatSession(title: 'Obrolan Baru', messages: [])];
+      _isUnlocked = true;
     }
     setState(() => _isLoading = false);
   }
@@ -62,17 +74,27 @@ class _DukexclodAppState extends State<DukexclodApp> {
   Widget build(BuildContext context) {
     if (_isLoading) return const Scaffold(backgroundColor: Colors.black, body: Center(child: CircularProgressIndicator(color: kBlood)));
     
+    if (_showSplash) {
+      return MaterialApp(
+        theme: getDarkTheme(), debugShowCheckedModeBanner: false,
+        home: SplashScreen(onEnter: () => setState(() => _showSplash = false)),
+      );
+    }
+
+    if (!_isUnlocked) {
+      return MaterialApp(
+        theme: getDarkTheme(), debugShowCheckedModeBanner: false,
+        home: LockScreen(correctPin: settings.pinCode, onUnlock: () => setState(() => _isUnlocked = true)),
+      );
+    }
+    
     return MaterialApp(
-      title: 'Dukexclod',
-      theme: getDarkTheme(),
-      debugShowCheckedModeBanner: false,
-      home: _showSplash
-          ? SplashScreen(onEnter: () => setState(() => _showSplash = false))
-          : MainLayout(
-              settings: settings, chats: chats,
-              onSettingsChanged: (s) { setState(() => settings = s); _save(); },
-              onChatsChanged: () { setState(() {}); _save(); },
-            ),
+      title: 'Dukexclod', theme: getDarkTheme(), debugShowCheckedModeBanner: false,
+      home: MainLayout(
+        settings: settings, chats: chats,
+        onSettingsChanged: (s) { setState(() => settings = s); _save(); },
+        onChatsChanged: () { setState(() {}); _save(); },
+      ),
     );
   }
 }
@@ -92,13 +114,14 @@ class _MainLayoutState extends State<MainLayout> {
   int currentChatIndex = 0;
   bool isSidebarOpen = false;
   String currentView = 'chat';
+  String searchQuery = '';
   Color get accent => getAccent(widget.settings.accentColor);
+  String get lang => widget.settings.language;
 
   void _newChat() {
     setState(() {
-      widget.chats.insert(0, ChatSession(title: 'Obrolan Baru', messages: []));
-      currentChatIndex = 0; currentView = 'chat';
-      if (MediaQuery.of(context).size.width < 860) isSidebarOpen = false;
+      widget.chats.insert(0, ChatSession(title: L10n.t('new_chat', lang), messages: []));
+      currentChatIndex = 0; currentView = 'chat'; isSidebarOpen = false;
       widget.onChatsChanged();
     });
   }
@@ -112,18 +135,14 @@ class _MainLayoutState extends State<MainLayout> {
           _buildBackground(),
           Row(
             children: [
-              if (!isMobile) SizedBox(width: 262, child: _buildSidebar()),
+              if (!isMobile) SizedBox(width: 280, child: _buildSidebar()),
               Expanded(
                 child: currentView == 'chat'
                     ? ChatView(
-                        chat: widget.chats[currentChatIndex],
-                        settings: widget.settings,
-                        onUpdate: widget.onChatsChanged,
-                        isMobile: isMobile,
+                        chat: widget.chats[currentChatIndex], settings: widget.settings,
+                        onUpdate: widget.onChatsChanged, isMobile: isMobile,
                         onMenuTap: () => setState(() => isSidebarOpen = true),
-                        onOpenSettings: () => _showSettings(context),
-                        accent: accent,
-                        onRegenerate: () {},
+                        onOpenSettings: () => _showSettings(context), accent: accent,
                       )
                     : AgentsView(isMobile: isMobile, onMenuTap: () => setState(() => isSidebarOpen = true)),
               ),
@@ -131,7 +150,7 @@ class _MainLayoutState extends State<MainLayout> {
           ),
           if (isMobile && isSidebarOpen) ...[
             GestureDetector(onTap: () => setState(() => isSidebarOpen = false), child: Container(color: Colors.black54)),
-            Positioned(left: 0, top: 0, bottom: 0, child: SizedBox(width: 272, child: _buildSidebar())),
+            Positioned(left: 0, top: 0, bottom: 0, child: SizedBox(width: 280, child: _buildSidebar())),
           ],
         ],
       ),
@@ -139,6 +158,8 @@ class _MainLayoutState extends State<MainLayout> {
   }
 
   Widget _buildSidebar() {
+    final filteredChats = widget.chats.where((c) => c.title.toLowerCase().contains(searchQuery.toLowerCase())).toList();
+    
     return Container(
       decoration: const BoxDecoration(color: kPanel, border: Border(right: BorderSide(color: kLine))),
       child: Column(
@@ -150,42 +171,65 @@ class _MainLayoutState extends State<MainLayout> {
           ])),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 14.0), child: SizedBox(width: double.infinity, child: ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF140404), side: BorderSide(color: accent), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-            onPressed: _newChat, child: Text('Obrolan baru', style: GoogleFonts.courierPrime(color: kBone)),
+            onPressed: _newChat, child: Text(L10n.t('new_chat', lang), style: GoogleFonts.courierPrime(color: kBone)),
           ))),
-          const SizedBox(height: 20),
-          ListTile(leading: Icon(Icons.chat_bubble_outline, color: currentView == 'chat' ? accent : kAsh, size: 20), title: Text('Obrolan', style: GoogleFonts.courierPrime(color: currentView == 'chat' ? kBone : kAsh, fontSize: 14)), onTap: () => setState(() { currentView = 'chat'; isSidebarOpen = false; })),
-          ListTile(leading: Icon(Icons.smart_toy_outlined, color: currentView == 'agents' ? accent : kAsh, size: 20), title: Text('Agen', style: GoogleFonts.courierPrime(color: currentView == 'agents' ? kBone : kAsh, fontSize: 14)), onTap: () => setState(() { currentView = 'agents'; isSidebarOpen = false; })),
-          ListTile(leading: const Icon(Icons.settings_outlined, color: kAsh, size: 20), title: Text('Pengaturan', style: GoogleFonts.courierPrime(color: kAsh, fontSize: 14)), onTap: () { setState(() => isSidebarOpen = false); _showSettings(context); }),
-          Padding(padding: const EdgeInsets.only(left: 18, top: 16, bottom: 8), child: Text('Riwayat', style: GoogleFonts.courierPrime(color: kMute, fontSize: 12))),
+          const SizedBox(height: 10),
+          // FITUR 3: PENCARIAN
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14.0),
+            child: TextField(
+              style: GoogleFonts.courierPrime(color: kBone, fontSize: 13),
+              decoration: InputDecoration(
+                hintText: L10n.t('search', lang), hintStyle: GoogleFonts.courierPrime(color: kMute, fontSize: 13),
+                prefixIcon: const Icon(Icons.search, color: kMute, size: 16),
+                filled: true, fillColor: kBg, isDense: true,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: kLine2)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: kLine2)),
+              ),
+              onChanged: (v) => setState(() => searchQuery = v),
+            ),
+          ),
+          const SizedBox(height: 10),
+          ListTile(leading: Icon(Icons.chat_bubble_outline, color: currentView == 'chat' ? accent : kAsh, size: 20), title: Text(L10n.t('chat', lang), style: GoogleFonts.courierPrime(color: currentView == 'chat' ? kBone : kAsh, fontSize: 14)), onTap: () => setState(() { currentView = 'chat'; isSidebarOpen = false; })),
+          ListTile(leading: Icon(Icons.smart_toy_outlined, color: currentView == 'agents' ? accent : kAsh, size: 20), title: Text(L10n.t('agents', lang), style: GoogleFonts.courierPrime(color: currentView == 'agents' ? kBone : kAsh, fontSize: 14)), onTap: () => setState(() { currentView = 'agents'; isSidebarOpen = false; })),
+          ListTile(leading: const Icon(Icons.settings_outlined, color: kAsh, size: 20), title: Text(L10n.t('settings', lang), style: GoogleFonts.courierPrime(color: kAsh, fontSize: 14)), onTap: () { setState(() => isSidebarOpen = false); _showSettings(context); }),
+          Padding(padding: const EdgeInsets.only(left: 18, top: 16, bottom: 8), child: Text(L10n.t('history', lang), style: GoogleFonts.courierPrime(color: kMute, fontSize: 12))),
+          
           Expanded(child: ListView.builder(
-            itemCount: widget.chats.length,
+            itemCount: filteredChats.length,
             itemBuilder: (context, i) {
-              bool active = i == currentChatIndex && currentView == 'chat';
+              final chat = filteredChats[i];
+              final realIndex = widget.chats.indexOf(chat);
+              bool active = realIndex == currentChatIndex && currentView == 'chat';
               return ListTile(
-                title: Text(widget.chats[i].title, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.courierPrime(color: active ? kBone : kAsh, fontSize: 14)),
+                title: Text(chat.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.courierPrime(color: active ? kBone : kAsh, fontSize: 14)),
                 tileColor: active ? const Color(0xFF150707) : Colors.transparent,
-                shape: Border(left: BorderSide(color: accent, width: 2)),
-                onTap: () => setState(() { currentChatIndex = i; currentView = 'chat'; isSidebarOpen = false; }),
+                shape: Border(left: BorderSide(color: active ? accent : Colors.transparent, width: 2)),
+                onTap: () => setState(() { currentChatIndex = realIndex; currentView = 'chat'; isSidebarOpen = false; }),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  // FITUR 4: PIN
+                  IconButton(icon: Icon(chat.isPinned ? Icons.push_pin : Icons.push_pin_outlined, color: chat.isPinned ? accent : kMute, size: 16), onPressed: () { chat.isPinned = !chat.isPinned; widget.onChatsChanged(); setState(() {}); }),
+                  // FITUR 5: DELETE
+                  IconButton(icon: const Icon(Icons.delete_outline, color: kMute, size: 16), onPressed: () {
+                    setState(() { widget.chats.removeAt(realIndex); if (currentChatIndex >= widget.chats.length) currentChatIndex = max(0, widget.chats.length - 1); });
+                    widget.onChatsChanged();
+                  }),
+                ]),
               );
             },
           )),
-          // FITUR 8: EXPORT CHAT
-          ListTile(
-            leading: Icon(Icons.share, color: kAsh, size: 20),
-            title: Text('Ekspor Obrolan', style: GoogleFonts.courierPrime(color: kAsh, fontSize: 14)),
-            onTap: () {
-              final chat = widget.chats[currentChatIndex];
-              String text = chat.messages.map((m) => '${m.role == 'u' ? 'Anda' : 'AI'}: ${m.text}').join('\n\n');
-              Share.share(text, subject: chat.title);
-            },
-          ),
+          ListTile(leading: Icon(Icons.share, color: kAsh, size: 20), title: Text(L10n.t('export', lang), style: GoogleFonts.courierPrime(color: kAsh, fontSize: 14)), onTap: () {
+            final chat = widget.chats[currentChatIndex];
+            String text = chat.messages.map((m) => '${m.role == 'u' ? 'Anda' : 'AI'}: ${m.text}').join('\n\n');
+            Share.share(text, subject: chat.title);
+          }),
           const Divider(color: kLine),
           Padding(padding: const EdgeInsets.all(16.0), child: Row(children: [
             CircleAvatar(backgroundColor: const Color(0xFF140707), child: Text('A', style: GoogleFonts.cinzel(color: kBone))),
             const SizedBox(width: 12),
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Anda', style: GoogleFonts.courierPrime(color: kBone, fontSize: 14)),
-              Row(children: [Icon(Icons.circle, color: accent, size: 8), const SizedBox(width: 6), Text('Terhubung', style: GoogleFonts.courierPrime(color: kAsh, fontSize: 12))]),
+              Text(L10n.t('you', lang), style: GoogleFonts.courierPrime(color: kBone, fontSize: 14)),
+              Row(children: [Icon(Icons.circle, color: accent, size: 8), const SizedBox(width: 6), Text(L10n.t('connected', lang), style: GoogleFonts.courierPrime(color: kAsh, fontSize: 12))]),
             ])
           ])),
         ],
@@ -214,9 +258,8 @@ class ChatView extends StatefulWidget {
   final VoidCallback onMenuTap;
   final VoidCallback onOpenSettings;
   final Color accent;
-  final VoidCallback onRegenerate;
 
-  const ChatView({super.key, required this.chat, required this.settings, required this.onUpdate, required this.isMobile, required this.onMenuTap, required this.onOpenSettings, required this.accent, required this.onRegenerate});
+  const ChatView({super.key, required this.chat, required this.settings, required this.onUpdate, required this.isMobile, required this.onMenuTap, required this.onOpenSettings, required this.accent});
   @override
   State<ChatView> createState() => _ChatViewState();
 }
@@ -230,6 +273,10 @@ class _ChatViewState extends State<ChatView> {
   final FlutterTts _tts = FlutterTts();
   final stt.SpeechToText _speech = stt.SpeechToText();
   bool _isListening = false;
+  bool _isOnline = true;
+  StreamSubscription? _connectivitySub;
+
+  String get lang => widget.settings.language;
 
   @override
   void initState() {
@@ -241,6 +288,17 @@ class _ChatViewState extends State<ChatView> {
         if (_showScrollDown) setState(() => _showScrollDown = false);
       }
     });
+
+    // FITUR 10: INDIKATOR OFFLINE
+    _connectivitySub = Connectivity().onConnectivityChanged.listen((List<ConnectivityResult> result) {
+      setState(() => _isOnline = result.isNotEmpty && result.first != ConnectivityResult.none);
+    });
+  }
+
+  @override
+  void dispose() {
+    _connectivitySub?.cancel();
+    super.dispose();
   }
 
   void _scrollToBottom() {
@@ -263,13 +321,13 @@ class _ChatViewState extends State<ChatView> {
   }
 
   Future<void> _send(String text) async {
-    if (text.trim().isEmpty || _busy) return;
-    Vibration.vibrate(duration: 50); // FITUR 14: HAPTIC
+    if (text.trim().isEmpty || _busy || !_isOnline) return;
+    Vibration.vibrate(duration: 50);
     final chat = widget.chat;
     if (chat.messages.isEmpty) chat.title = text.length > 38 ? '${text.substring(0, 38)}...' : text;
 
     setState(() {
-      chat.messages.add(ChatMessage(role: 'u', text: text, tokens: text.length ~/ 4));
+      chat.messages.add(ChatMessage(role: 'u', text: text, tokens: text.length ~/ 4, isImagePrompt: widget.settings.isImageMode));
       chat.messages.add(ChatMessage(
         role: 'a', text: '', isLive: true, hasTool: true,
         toolLabel: _mode == 'mendalam' ? 'Menelusuri lebih dalam' : 'Memproses permintaan', isDone: false,
@@ -289,16 +347,43 @@ class _ChatViewState extends State<ChatView> {
 
     if (widget.settings.stream) {
       String current = "";
+      // FITUR 13: KECEPATAN KETIK
+      int delay = (1000 / widget.settings.typingSpeed).round();
       for (int i = 0; i < fullText.length; i += 2) {
         current = fullText.substring(0, min(i + 2, fullText.length));
         setState(() => chat.messages.last.text = current);
         widget.onUpdate(); _scrollToBottom();
-        await Future.delayed(const Duration(milliseconds: 15));
+        await Future.delayed(Duration(milliseconds: max(1, delay)));
       }
     }
 
     setState(() { chat.messages.last.text = fullText; chat.messages.last.isLive = false; _busy = false; });
     widget.onUpdate(); _scrollToBottom();
+
+    // FITUR 8: AUTO PLAY TTS
+    if (widget.settings.autoPlayTTS) {
+      _tts.speak(fullText);
+    }
+  }
+
+  void _editMessage(int index) {
+    TextEditingController editCtrl = TextEditingController(text: widget.chat.messages[index].text);
+    showDialog(context: context, builder: (context) => AlertDialog(
+      backgroundColor: kPanel, title: Text('Edit Pesan', style: GoogleFonts.cinzel(color: kBone)),
+      content: TextField(controller: editCtrl, maxLines: null, style: GoogleFonts.courierPrime(color: kBone), decoration: const InputDecoration(border: OutlineInputBorder())),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text('Batal', style: GoogleFonts.courierPrime(color: kAsh))),
+        TextButton(onPressed: () {
+          setState(() {
+            widget.chat.messages[index].text = editCtrl.text;
+            // Hapus pesan setelahnya untuk regenerate
+            if (index + 1 < widget.chat.messages.length) widget.chat.messages.removeRange(index + 1, widget.chat.messages.length);
+          });
+          Navigator.pop(context);
+          _send(editCtrl.text);
+        }, child: Text('Kirim Ulang', style: GoogleFonts.courierPrime(color: widget.accent))),
+      ],
+    ));
   }
 
   @override
@@ -311,6 +396,10 @@ class _ChatViewState extends State<ChatView> {
       ) : null,
       body: Column(
         children: [
+          if (!_isOnline) Container(
+            width: double.infinity, padding: const EdgeInsets.all(8), color: Colors.red,
+            child: Text(L10n.t('offline', lang), textAlign: TextAlign.center, style: GoogleFonts.courierPrime(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
           Container(
             height: 58, padding: const EdgeInsets.symmetric(horizontal: 18),
             decoration: const BoxDecoration(color: Colors.black, border: Border(bottom: BorderSide(color: kLine))),
@@ -319,7 +408,6 @@ class _ChatViewState extends State<ChatView> {
                 if (widget.isMobile) IconButton(icon: const Icon(Icons.menu, color: kAsh), onPressed: widget.onMenuTap),
                 Expanded(child: Text(widget.chat.title, style: GoogleFonts.cinzel(fontWeight: FontWeight.bold, fontSize: 16, color: kBone), overflow: TextOverflow.ellipsis)),
                 if (!widget.isMobile) ...[
-                  // FITUR 5: PEMILIH MODEL
                   DropdownButton<String>(
                     value: widget.settings.model, dropdownColor: kPanel, underline: const SizedBox(),
                     items: ['Dexcloud 6.5 Ultra Max', 'Dukexclod Abiss 1', 'GPT-4o'].map((String value) {
@@ -354,18 +442,26 @@ class _ChatViewState extends State<ChatView> {
                       TextField(
                         controller: _controller, maxLines: null,
                         style: GoogleFonts.courierPrime(color: kBone),
-                        decoration: InputDecoration(hintText: 'Tulis pesanmu di sini...', hintStyle: GoogleFonts.courierPrime(color: kMute), border: InputBorder.none, isDense: true),
+                        decoration: InputDecoration(
+                          hintText: widget.settings.isImageMode ? 'Deskripsikan gambar yang ingin dibuat...' : L10n.t('type_msg', lang),
+                          hintStyle: GoogleFonts.courierPrime(color: kMute), border: InputBorder.none, isDense: true,
+                          prefixIcon: widget.settings.isImageMode ? Icon(Icons.image, color: widget.accent) : null,
+                        ),
                         onSubmitted: (v) => _send(v),
                       ),
                       Row(
                         children: [
+                          // FITUR 7: MODE GAMBAR
+                          IconButton(
+                            icon: Icon(Icons.image, color: widget.settings.isImageMode ? widget.accent : kAsh),
+                            onPressed: () { setState(() => widget.settings.isImageMode = !widget.settings.isImageMode); widget.onUpdate(); },
+                          ),
                           _modeBtn('Cepat', 'cepat'), const SizedBox(width: 6), _modeBtn('Mendalam', 'mendalam'),
                           const Spacer(),
-                          // FITUR 3: SPEECH TO TEXT
                           IconButton(icon: Icon(_isListening ? Icons.mic : Icons.mic_none, color: _isListening ? widget.accent : kAsh), onPressed: _listen),
                           GestureDetector(
                             onTap: () => _send(_controller.text),
-                            child: Container(width: 36, height: 36, decoration: BoxDecoration(color: widget.accent, borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.arrow_upward, color: Colors.white, size: 20)),
+                            child: Container(width: 36, height: 36, decoration: BoxDecoration(color: _isOnline ? widget.accent : kMute, borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.arrow_upward, color: Colors.white, size: 20)),
                           )
                         ],
                       )
@@ -438,14 +534,18 @@ class _ChatViewState extends State<ChatView> {
     if (msg.role == 'u') {
       return Align(
         alignment: Alignment.centerRight,
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 22, left: 40), padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: const Color(0xFF140707), border: Border.all(color: kLine2), borderRadius: const BorderRadius.only(topLeft: Radius.circular(14), topRight: Radius.circular(14), bottomLeft: Radius.circular(14), bottomRight: Radius.circular(4))),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(msg.text, style: GoogleFonts.courierPrime(color: kBone)),
-            const SizedBox(height: 4),
-            Text('~${msg.tokens} token', style: GoogleFonts.courierPrime(color: kMute, fontSize: 10)), // FITUR 13
-          ]),
+        child: GestureDetector(
+          onLongPress: () => _editMessage(index), // FITUR 11: EDIT PESAN
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 22, left: 40), padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: const Color(0xFF140707), border: Border.all(color: kLine2), borderRadius: const BorderRadius.only(topLeft: Radius.circular(14), topRight: Radius.circular(14), bottomLeft: Radius.circular(14), bottomRight: Radius.circular(4))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              if (msg.isImagePrompt) Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.image, color: widget.accent, size: 14), const SizedBox(width: 4), Text('Image Prompt', style: GoogleFonts.courierPrime(color: widget.accent, fontSize: 10))]),
+              Text(msg.text, style: GoogleFonts.courierPrime(color: kBone)),
+              const SizedBox(height: 4),
+              Text('~${msg.tokens} token', style: GoogleFonts.courierPrime(color: kMute, fontSize: 10)),
+            ]),
+          ),
         ),
       );
     }
@@ -471,19 +571,23 @@ class _ChatViewState extends State<ChatView> {
                     ]),
                   ),
                 if (msg.text.isNotEmpty)
-                  // FITUR 2: MARKDOWN
+                  // FITUR 2 & 12: SYNTAX HIGHLIGHT & TABEL
                   MarkdownBody(
                     data: msg.text,
                     styleSheet: MarkdownStyleSheet(
                       p: GoogleFonts.courierPrime(color: kBone, height: 1.5),
-                      code: GoogleFonts.courierPrime(backgroundColor: kLine, color: Colors.white),
-                      codeblockDecoration: BoxDecoration(color: const Color(0xFF0A0505), border: Border.all(color: kLine2), borderRadius: BorderRadius.circular(8)),
+                      tableBody: GoogleFonts.courierPrime(color: kBone, fontSize: 13),
+                      tableHead: GoogleFonts.courierPrime(color: kBone, fontWeight: FontWeight.bold),
+                      tableBorder: TableBorder.all(color: kLine2),
                     ),
+                    builders: {
+                      'code': CodeElementBuilder(),
+                    },
                   ),
+                // FITUR 14: TYPING INDICATOR (ANIMASI TITIK)
                 if (msg.isLive && msg.text.isEmpty)
-                  const Padding(padding: EdgeInsets.only(top: 8.0), child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: kAsh))),
+                  Padding(padding: const EdgeInsets.only(top: 8.0), child: Row(children: List.generate(3, (i) => _dot(i)))),
                 
-                // FITUR 4, 6, 7: TTS, COPY, REGENERATE
                 if (msg.text.isNotEmpty && !msg.isLive)
                   Row(
                     children: [
@@ -494,7 +598,11 @@ class _ChatViewState extends State<ChatView> {
                         if (widget.chat.messages.isNotEmpty) _send(widget.chat.messages.last.text);
                       }),
                       const Spacer(),
-                      Text('~${msg.tokens} token', style: GoogleFonts.courierPrime(color: kMute, fontSize: 10)),
+                      // FITUR 15: BERSIHKAN KONTEKS
+                      TextButton(
+                        onPressed: () { setState(() => widget.chat.messages.clear()); widget.onUpdate(); },
+                        child: Text('Hapus Konteks', style: GoogleFonts.courierPrime(color: kMute, fontSize: 10)),
+                      ),
                     ],
                   )
               ],
@@ -502,6 +610,34 @@ class _ChatViewState extends State<ChatView> {
           )
         ],
       ),
+    );
+  }
+
+  Widget _dot(int index) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      margin: const EdgeInsets.only(right: 4),
+      width: 6, height: 6,
+      decoration: BoxDecoration(shape: BoxShape.circle, color: widget.accent),
+    );
+  }
+}
+
+// FITUR 2: BUILDER KODE WARNA-WARNI
+class CodeElementBuilder extends MarkdownElementBuilder {
+  @override
+  Widget visitElementAfter(md.Element element, TextStyle? preferredStyle) {
+    String code = element.textContent;
+    String lang = '';
+    if (element.attributes['class'] != null) {
+      lang = element.attributes['class']!.replaceAll('language-', '');
+    }
+    return HighlightView(
+      code,
+      language: lang.isEmpty ? 'dart' : lang,
+      theme: monokaiSublimeTheme,
+      padding: const EdgeInsets.all(12),
+      textStyle: const TextStyle(fontFamily: 'Courier'),
     );
   }
 }
@@ -551,6 +687,14 @@ class SettingsDialog extends StatefulWidget {
 }
 
 class _SettingsDialogState extends State<SettingsDialog> {
+  late String tempPin;
+
+  @override
+  void initState() {
+    super.initState();
+    tempPin = widget.settings.pinCode;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Dialog(
@@ -562,6 +706,24 @@ class _SettingsDialogState extends State<SettingsDialog> {
           children: [
             Text('Pengaturan', style: GoogleFonts.cinzel(fontSize: 19, fontWeight: FontWeight.bold, color: kBone)),
             const SizedBox(height: 16),
+            // FITUR 1: MULTI-BAHASA
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Text('Bahasa', style: GoogleFonts.courierPrime(color: kBone)),
+              DropdownButton<String>(
+                value: widget.settings.language, dropdownColor: kPanel, underline: const SizedBox(),
+                items: ['id', 'en'].map((v) => DropdownMenuItem(value: v, child: Text(v == 'id' ? 'Indonesia' : 'English', style: GoogleFonts.courierPrime(color: kBone)))).toList(),
+                onChanged: (v) { widget.settings.language = v!; widget.onChanged(widget.settings); setState(() {}); },
+              ),
+            ]),
+            const SizedBox(height: 16),
+            // FITUR 6: PERSONA AI
+            Text('Persona AI Instan', style: GoogleFonts.courierPrime(color: kBone)),
+            Wrap(spacing: 8, children: [
+              _personaBtn('Programmer', 'Kamu adalah programmer ahli. Berikan kode yang bersih dan efisien.'),
+              _personaBtn('Penulis', 'Kamu adalah penulis kreatif. Gunakan bahasa yang indah.'),
+              _personaBtn('Analis', 'Kamu adalah analis data. Berikan jawaban berbasis logika.'),
+            ]),
+            const SizedBox(height: 16),
             // WARNA
             Text('Warna Aksen', style: GoogleFonts.courierPrime(color: kBone)),
             Row(children: ['merah', 'biru', 'hijau', 'ungu'].map((c) {
@@ -572,31 +734,42 @@ class _SettingsDialogState extends State<SettingsDialog> {
               );
             }).toList()),
             const SizedBox(height: 16),
+            // FITUR 9: PIN LOCK
+            Text('Kunci Aplikasi (PIN 4 Digit)', style: GoogleFonts.courierPrime(color: kBone)),
+            TextField(
+              controller: TextEditingController(text: tempPin), maxLength: 4, keyboardType: TextInputType.number,
+              style: GoogleFonts.courierPrime(color: kBone),
+              decoration: const InputDecoration(hintText: 'Kosongkan jika tidak ingin dikunci', border: OutlineInputBorder(), isDense: true),
+              onChanged: (v) { tempPin = v; widget.settings.pinCode = v; widget.onChanged(widget.settings); },
+            ),
+            const SizedBox(height: 16),
             // TEMPERATURE
             Text('Kreativitas AI (Temperature: ${widget.settings.temperature.toStringAsFixed(1)})', style: GoogleFonts.courierPrime(color: kBone)),
             Slider(value: widget.settings.temperature, min: 0, max: 1, activeColor: getAccent(widget.settings.accentColor), onChanged: (v) { widget.settings.temperature = v; widget.onChanged(widget.settings); setState(() {}); }),
-            // SYSTEM PROMPT
-            Text('Instruksi Sistem (System Prompt)', style: GoogleFonts.courierPrime(color: kBone)),
-            TextField(
-              controller: TextEditingController(text: widget.settings.systemPrompt),
-              style: GoogleFonts.courierPrime(color: kAsh, fontSize: 13),
-              maxLines: 2,
-              decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
-              onChanged: (v) { widget.settings.systemPrompt = v; widget.onChanged(widget.settings); },
-            ),
+            // KECEPATAN KETIK
+            Text('Kecepatan Ketik AI', style: GoogleFonts.courierPrime(color: kBone)),
+            Slider(value: widget.settings.typingSpeed, min: 5, max: 50, activeColor: getAccent(widget.settings.accentColor), onChanged: (v) { widget.settings.typingSpeed = v; widget.onChanged(widget.settings); setState(() {}); }),
             const Divider(color: kLine, height: 30),
             // TOGGLES
+            _toggle('Auto-play Suara AI', widget.settings.autoPlayTTS, (v) { widget.settings.autoPlayTTS = v; widget.onChanged(widget.settings); setState(() {}); }),
             _toggle('Kabut bergerak', widget.settings.fog, (v) { widget.settings.fog = v; widget.onChanged(widget.settings); setState(() {}); }),
             _toggle('Respons bertahap', widget.settings.stream, (v) { widget.settings.stream = v; widget.onChanged(widget.settings); setState(() {}); }),
             _toggle('Tampilkan proses', widget.settings.tools, (v) { widget.settings.tools = v; widget.onChanged(widget.settings); setState(() {}); }),
             const SizedBox(height: 16),
             SizedBox(width: double.infinity, child: OutlinedButton(style: OutlinedButton.styleFrom(side: const BorderSide(color: kLine2)), onPressed: () => Navigator.pop(context), child: Text('Selesai', style: GoogleFonts.courierPrime(color: kBone)))),
             const SizedBox(height: 10),
-            // FITUR 15: CLEAR DATA
             SizedBox(width: double.infinity, child: OutlinedButton(style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.red)), onPressed: () { widget.onClear(); Navigator.pop(context); }, child: Text('Hapus Semua Data', style: GoogleFonts.courierPrime(color: Colors.red)))),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _personaBtn(String label, String prompt) {
+    return ActionChip(
+      label: Text(label, style: GoogleFonts.courierPrime(color: kBone, fontSize: 12)),
+      backgroundColor: kBg, side: const BorderSide(color: kLine2),
+      onPressed: () { widget.settings.systemPrompt = prompt; widget.onChanged(widget.settings); setState(() {}); },
     );
   }
 

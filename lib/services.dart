@@ -5,12 +5,20 @@ import 'models.dart';
 class StorageService {
   static Future<void> saveData(List<ChatSession> chats, SettingsState settings) async {
     final prefs = await SharedPreferences.getInstance();
+    // Sort: Pinned chats first
+    chats.sort((a, b) {
+      if (a.isPinned && !b.isPinned) return -1;
+      if (!a.isPinned && b.isPinned) return 1;
+      return 0;
+    });
     await prefs.setString('chats', jsonEncode(chats.map((c) => c.toJson()).toList()));
     await prefs.setString('settings', jsonEncode({
       'mood': settings.mood, 'fog': settings.fog, 'stream': settings.stream,
       'tools': settings.tools, 'accentColor': settings.accentColor,
       'model': settings.model, 'temperature': settings.temperature,
-      'systemPrompt': settings.systemPrompt,
+      'systemPrompt': settings.systemPrompt, 'language': settings.language,
+      'autoPlayTTS': settings.autoPlayTTS, 'typingSpeed': settings.typingSpeed,
+      'pinCode': settings.pinCode,
     }));
   }
 
